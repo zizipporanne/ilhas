@@ -11,9 +11,7 @@ const DEFAULT_HEIGHT_M = 7;
 const HEIGHT_PER_LEVEL_M = 3;
 const MIN_FOOTPRINT_M2 = 40;
 
-// Altura mínima do terreno (em unidades do mundo) para desenhar prédio.
-// 0.01 ≈ 14m reais. Sobe se ainda passar prédio no mar.
-const MIN_TERRAIN_Y = 0.01;
+const MIN_TERRAIN_Y = 0.00002;
 
 const LIMIT_X = 5.5;
 const LIMIT_Z = 13;
@@ -21,7 +19,9 @@ const LIMIT_Z = 13;
 export async function loadBuildings(url, opts = {}) {
   const {
     color = 0xc8c8c8,
-    yOffset = 0.002
+    yOffset = 0.002,
+    verticalScale = 1,
+    sampleSurfaceHeight = getHeight
   } = opts;
 
   let geojson;
@@ -34,8 +34,8 @@ export async function loadBuildings(url, opts = {}) {
     }
     geojson = JSON.parse(text);
   } catch (err) {
-    console.error('❌ Falha ao carregar edificações:', err.message);
-    return new THREE.Group();
+    console.error('❌ Falha ao carregar edificações:', err);
+    throw new Error('Não foi possível carregar as edificações geográficas.', { cause: err });
   }
 
   const geometries = [];
@@ -58,7 +58,7 @@ export async function loadBuildings(url, opts = {}) {
       heightM = !isNaN(levels) ? levels * HEIGHT_PER_LEVEL_M : DEFAULT_HEIGHT_M;
     }
     heightM = Math.min(heightM, 250);
-    const heightWorld = heightM * SCALE_FACTOR;
+    const heightWorld = heightM * SCALE_FACTOR * verticalScale;
 
     for (const poly of polys) {
       const outer = poly[0];
@@ -87,7 +87,7 @@ export async function loadBuildings(url, opts = {}) {
       }
 
       // Em cima do mar? Descarta
-      const terrenoY = getHeight(cx, cz) || 0;
+      const terrenoY = sampleSurfaceHeight(cx, cz) || 0;
       if (terrenoY < MIN_TERRAIN_Y) {
         noMar++;
         continue;
@@ -116,8 +116,8 @@ export async function loadBuildings(url, opts = {}) {
           bevelEnabled: false,
           curveSegments: 1
         });
-      } catch (e) {
-        continue;
+      } catch (error) {
+        throw new Error('Falha ao extrudar um footprint de edificação.', { cause: error });
       }
 
       // Rotaciona: extrusão vai pra +Y
@@ -136,7 +136,7 @@ export async function loadBuildings(url, opts = {}) {
               ` (${foraDoDEM} fora do DEM, ${noMar} no mar, ${descartados} pequenas demais)`);
 
   if (geometries.length === 0) {
-    return new THREE.Group();
+    throw new Error('Nenhuma edificação válida foi encontrada sobre terreno seco.');
   }
 
   let merged;
@@ -149,6 +149,7 @@ export async function loadBuildings(url, opts = {}) {
       color, flatShading: true, side: THREE.DoubleSide
     });
     geometries.forEach(geo => g.add(new THREE.Mesh(geo, mat)));
+    g.userData.buildingCount = aceitos;
     return g;
   }
 
@@ -160,5 +161,6 @@ export async function loadBuildings(url, opts = {}) {
 
   const mesh = new THREE.Mesh(merged, mat);
   mesh.name = 'buildings';
+  mesh.userData.buildingCount = aceitos;
   return mesh;
 }

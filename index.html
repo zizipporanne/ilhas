@@ -1,29 +1,244 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DOOM</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#111a24">
+    <title>Ilhas — Santa Catarina</title>
     <style>
-      html, body {
-margin: 0;
-width: 100%;
-height: 100%;
-overflow: hidden;
-background: #090b0f;
-font-family: sans-serif;
+      :root {
+        color-scheme: light;
+        font-family: "Courier New", ui-monospace, monospace;
+        background: #84d9e9;
+        color: #064b60;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
       }
-      canvas {
-display: block;
-width: 100vw;
-height: 100vh;
-image-rendering: pixelated;
-background: #000;
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; min-height: 100vh; overflow: hidden; }
+      button, input { font: inherit; }
+      button { color: inherit; }
+      #island {
+        position: fixed;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: #72cde4;
+        image-rendering: pixelated;
+        touch-action: none;
+      }
+      .scanlines {
+        position: fixed;
+        z-index: 1;
+        inset: 0;
+        pointer-events: none;
+        opacity: .14;
+        background: repeating-linear-gradient(0deg, #0000 0 3px, #08101b75 4px);
+        mix-blend-mode: multiply;
+      }
+      .hud { position: fixed; z-index: 2; inset: 13px; pointer-events: none; }
+      .hud button, .hud input, .hud a { pointer-events: auto; }
+      .panel {
+        border: 2px solid #b4a57b;
+        outline: 1px solid #1a1b22;
+        background: rgba(15, 20, 23, .91);
+        box-shadow: 4px 4px 0 rgba(5, 9, 15, .55), inset 0 0 0 2px rgba(255, 242, 188, .08);
+        image-rendering: pixelated;
+      }
+      .topbar { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+      .brand-card { padding: 9px 12px; min-width: 195px; }
+      .eyebrow { color: #c3b884; font-size: 9px; letter-spacing: .12em; font-weight: bold; text-transform: uppercase; }
+      h1 { margin: 5px 0 0; font-size: 15px; line-height: 1.15; font-weight: 700; }
+      .subtitle { margin: 4px 0 0; color: #a8ad9f; font-size: 9px; }
+      .stats { display: flex; gap: 2px; }
+      .stat { min-width: 76px; padding: 8px 10px; text-align: center; }
+      .stat span { display: block; color: #b7ad88; font-size: 8px; text-transform: uppercase; }
+      .stat strong { display: block; margin-top: 4px; color: #f1e7c2; font-size: 14px; }
+      .ui-toggle { position: absolute; top: 114px; left: 0; padding: 8px; color: #e4dcc0; font-size: 8px; white-space: nowrap; }
+      .status { position: absolute; left: 0; top: 77px; display: flex; gap: 7px; align-items: center; padding: 6px 9px; color: #c8c8ad; font-size: 9px; }
+      .status::before { content: ""; width: 6px; height: 6px; background: #a4c773; box-shadow: 0 0 7px #9dcc76; }
+      .inspector-panel { position: absolute; top: 0; right: 0; width: min(318px, 30vw); max-height: calc(100vh - 26px); overflow: auto; scrollbar-color: #796c4d #181c1d; pointer-events: auto; }
+      .inspector-head { position: sticky; z-index: 1; top: 0; padding: 11px 12px; border-bottom: 1px solid #665f48; background: rgba(19, 23, 24, .98); }
+      .inspector-head h2 { margin: 0; font-size: 12px; }
+      .inspector-head p { margin: 4px 0 0; color: #9da195; font-size: 9px; }
+      #inspector { padding: 10px 12px 12px; }
+      .person-heading { display: flex; align-items: center; gap: 9px; }
+      .avatar { width: 24px; height: 24px; flex: none; border: 2px solid #e1d6ac; background: var(--person-color); image-rendering: pixelated; }
+      .person-heading > div:nth-child(2) { flex: 1; min-width: 0; }
+      .person-heading label { display: block; margin-bottom: 3px; color: #a8ad9d; font-size: 8px; }
+      .person-heading input, .wide-input { width: 100%; min-width: 0; padding: 3px; border: 1px solid #464638; outline: 0; background: #171a19; color: #eee8ce; font-size: 10px; }
+      .person-heading input:focus, .wide-input:focus { border-color: #c9b979; }
+      .favorite, .edit-group, .trait, .disaster-button, .play-button {
+        border: 1px solid #70664b;
+        border-radius: 0;
+        background: #292a23;
+        cursor: pointer;
+      }
+      .favorite { width: 27px; height: 26px; padding: 0; color: #d3c584; font-size: 16px; }
+      .favorite.active { color: #ffe775; }
+      .fact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 10px 0; border-bottom: 1px solid #464638; }
+      .fact-grid div { display: grid; min-width: 0; gap: 3px; }
+      .fact-grid span, .gene-list span { color: #a4a493; font-size: 8px; }
+      .fact-grid strong { overflow: hidden; color: #e2ddc7; font-size: 9px; font-weight: normal; text-overflow: ellipsis; white-space: nowrap; }
+      .detail-section { padding-top: 10px; }
+      .detail-section h3 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 6px; color: #d5cca8; font-size: 9px; }
+      .gene-list { display: grid; gap: 4px; }
+      .gene-list > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px; }
+      .gene-list strong { color: #d6ceaa; font-size: 8px; font-weight: normal; }
+      .gene-list i { grid-column: 1 / -1; height: 3px; background: #33372d; }
+      .gene-list b { display: block; height: 100%; background: #9caf68; }
+      .trait-list { display: flex; flex-wrap: wrap; gap: 4px; }
+      .trait { padding: 4px 6px; color: #b9b8a8; font-size: 8px; }
+      .trait.selected { border-color: #afad6d; background: #43412a; color: #eee6ba; }
+      .tag { padding: 2px 4px; background: #383725; color: #c5b977; font-size: 7px; font-weight: normal; }
+      .wide-input { display: block; }
+      .inline-facts { display: grid; gap: 4px; margin-top: 5px; color: #aaa995; font-size: 8px; line-height: 1.35; }
+      .edit-group { width: 100%; margin-top: 7px; padding: 6px; text-align: left; color: #d0c9a8; font-size: 8px; }
+      .edit-group:hover, .disaster-button:hover, .play-button:hover { border-color: #d5c887; background: #3b392b; }
+      .empty { color: #b2b1a0; font-size: 10px; }
+      .bottom-left { position: absolute; left: 0; bottom: 0; display: grid; gap: 8px; width: min(520px, calc(100vw - 28px)); }
+      .disaster-panel { padding: 9px 10px; }
+      .section-title { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0; color: #e1dbc0; font-size: 9px; }
+      .section-title small { color: #a9a58e; font-size: 8px; font-weight: normal; }
+      .disaster-buttons { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+      .disaster-button, .play-button { padding: 6px 7px; color: #e3dcc1; font-size: 8px; }
+      .timeline { position: absolute; left: 0; bottom: 129px; display: flex; align-items: center; gap: 9px; padding: 7px 9px; }
+      .year { color: #e0d297; font-size: 10px; }
+      .activity { position: absolute; right: calc(min(318px, 30vw) + 10px); bottom: 0; width: min(300px, 32vw); padding: 9px; }
+      .activity-list { display: grid; gap: 6px; margin: 7px 0 0; padding: 0; list-style: none; }
+      .activity-list li { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; gap: 6px; align-items: baseline; color: #c4c0ac; font-size: 8px; line-height: 1.3; }
+      .activity-list small { color: #a29c82; font-size: 7px; white-space: nowrap; }
+      .event-dot { width: 5px; height: 5px; align-self: center; background: #b6c583; }
+      .event-dot.belief { background: #b9a2c9; }
+      .event-dot.danger { background: #dd986e; }
+      .event-dot.terrain { background: #d0bb6c; }
+      .loading { position: fixed; z-index: 4; left: 50%; top: 50%; width: max-content; max-width: calc(100vw - 32px); padding: 12px 16px; transform: translate(-50%, -50%); color: #e7e1c4; font-size: 11px; }
+      .loading.error { border-color: #d27d65; color: #ffc2a8; }
+      body.ui-hidden .hud > :not(.ui-toggle) { visibility: hidden; }
+      [hidden] { display: none !important; }
+      @media (max-width: 780px) {
+        .hud { inset: 8px; }
+        .brand-card { min-width: 0; padding: 8px; }
+        .brand-caption { display: none; }
+        .stat { min-width: 52px; padding: 7px 5px; }
+        .stat span { font-size: 7px; }
+        .stat strong { font-size: 11px; }
+        .inspector-panel { top: auto; right: 0; bottom: 0; width: min(310px, 57vw); max-height: 48vh; }
+        .status { top: 66px; }
+        .bottom-left { bottom: 0; width: calc(100vw - 16px); }
+        .disaster-panel { max-width: calc(100vw - 16px); }
+        .activity { right: 0; bottom: calc(48vh + 8px); width: min(280px, 55vw); }
+        .timeline { bottom: 113px; }
+      }
+      @media (max-width: 480px) {
+        .topbar { align-items: flex-start; }
+        .eyebrow { font-size: 7px; }
+        h1 { font-size: 11px; }
+        .stats .stat:last-child { display: none; }
+        .ui-toggle { top: 125px; left: 0; padding: 7px 5px; font-size: 7px; }
+        .status { top: 96px; }
+        .inspector-panel { width: calc(100vw - 16px); max-height: 39vh; }
+        .activity { right: auto; left: 0; bottom: calc(39vh + 8px); width: calc(100vw - 16px); }
+        .timeline { bottom: 114px; }
+        .section-title small { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+      }
+      .scanlines {
+        opacity: .055;
+        background: repeating-linear-gradient(0deg, #0000 0 3px, #07545b75 4px);
+      }
+      .panel {
+        border-color: #9af4ec;
+        outline-color: #3197a2;
+        background: rgba(215, 250, 249, .78);
+        box-shadow: 3px 3px 0 rgba(5, 85, 111, .24), inset 0 0 0 2px rgba(255, 255, 255, .72);
+        backdrop-filter: blur(7px);
+      }
+      .eyebrow, .stat span, .inspector-head p, .person-heading label,
+      .fact-grid span, .gene-list span, .section-title small, .activity-list small,
+      .inline-facts { color: #28768a; }
+      h1, .section-title, .inspector-head h2, .fact-grid strong,
+      .gene-list strong, .gene-list b, .subtitle, .empty, .detail-section h3,
+      .person-heading label, .edit-group { color: #075267; }
+      .stat strong, .year { color: #087c91; }
+      .status { color: #09677a; }
+      .status::before { background: #38c886; box-shadow: 0 0 8px #38c886; }
+      .ui-toggle { color: #075b70; }
+      .inspector-head { border-color: #98dfe1; background: rgba(220, 251, 249, .96); }
+      .person-heading input, .wide-input {
+        border-color: #80cbd3;
+        background: rgba(245, 255, 253, .8);
+        color: #064b60;
+      }
+      .person-heading input:focus, .wide-input:focus { border-color: #06a8c6; }
+      .favorite, .edit-group, .trait, .disaster-button, .play-button {
+        border-color: #5ab8c5;
+        background: linear-gradient(180deg, #efffff, #bcecf0);
+        color: #075b70;
+      }
+      .favorite { color: #07889b; }
+      .favorite.active { color: #edae28; }
+      .fact-grid, .inspector-head { border-bottom-color: #98dfe1; }
+      .gene-list i { background: #b4e2d9; }
+      .gene-list b { background: linear-gradient(90deg, #50c994, #b4e56a); }
+      .trait.selected, .tag {
+        border-color: #42bdaf;
+        background: #c2f0db;
+        color: #126d68;
+      }
+      .edit-group:hover, .disaster-button:hover, .play-button:hover {
+        border-color: #12a9c2;
+        background: #a7e8e8;
       }
     </style>
   </head>
   <body>
-    <canvas id="game"></canvas>
-    <script type="module" src="./src/main.js"></script>
+    <canvas id="island" aria-label="Terreno 3D pixelado da Ilha de Santa Catarina. Arraste para orbitar e clique em uma criatura para inspecionar."></canvas>
+    <div class="scanlines" aria-hidden="true"></div>
+    <div class="hud">
+      <header class="topbar">
+        <div class="brand-card panel">
+          <div class="eyebrow">Mundo vivo · Sul do Brasil</div>
+          <h1>Ilha de Santa Catarina</h1>
+          <p class="subtitle">Relevo real · criaturas · culturas</p>
+        </div>
+        <div class="stats">
+          <div class="stat panel"><span>População</span><strong id="population">—</strong></div>
+          <div class="stat panel"><span>Famílias</span><strong id="families">—</strong></div>
+          <div class="stat panel"><span>Culturas</span><strong id="cultures">—</strong></div>
+        </div>
+      </header>
+      <div id="environment-status" class="status panel">SIMULAÇÃO ATIVA · ARRASTE PARA GIRAR A CÂMERA</div>
+      <button id="toggle-ui" class="ui-toggle panel" type="button" aria-pressed="false" title="Atalho: H">OCULTAR UI</button>
+      <aside class="inspector-panel panel">
+        <div class="inspector-head"><h2>FICHA DA CRIATURA</h2><p>Indivíduo / linhagem / sociedade</p></div>
+        <div id="inspector"></div>
+      </aside>
+      <div class="timeline panel">
+        <span class="year">ANO <strong id="tick">001</strong></span>
+        <button id="play" class="play-button" type="button">Ⅱ PAUSAR</button>
+      </div>
+      <section class="activity panel">
+        <h2 class="section-title">CRÔNICA DA ILHA <small>eventos recentes</small></h2>
+        <ul id="events" class="activity-list"></ul>
+      </section>
+      <section class="bottom-left">
+        <div class="disaster-panel panel">
+          <h2 class="section-title">INTERVENÇÕES <small>o relevo muda apenas quando você age</small></h2>
+          <div class="disaster-buttons">
+            <button class="disaster-button" data-disaster="meteor">☄ METEORO</button>
+            <button class="disaster-button" data-disaster="earthquake">⌁ TERREMOTO</button>
+            <button class="disaster-button" data-disaster="eruption">♨ VULCÃO</button>
+            <button class="disaster-button" data-disaster="sea">≈ SUBIR MAR</button>
+            <button class="disaster-button" data-disaster="lightning">ϟ TEMPESTADE</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="loading" class="loading panel">CARREGANDO O RELEVO DE SANTA CATARINA...</div>
+    <script type="module" src="/src/main.js"></script>
   </body>
 </html>

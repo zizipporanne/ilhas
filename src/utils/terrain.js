@@ -15,11 +15,11 @@ const PALETTE = {
   turquoise:    [0.45, 0.62, 0.60], 
   sand:         [0.68, 0.68, 0.58], 
   coastGreen:   [0.52, 0.65, 0.45], 
-  grassLow:     [0.45, 0.60, 0.40], 
-  grassMid:     [0.38, 0.52, 0.34], 
-  forestDeep:   [0.30, 0.42, 0.28], 
-  rock:         [0.25, 0.35, 0.25], 
-  peak:         [0.20, 0.30, 0.20]  
+  grassLow:     [0.53, 0.70, 0.43],
+  grassMid:     [0.48, 0.65, 0.39],
+  forestDeep:   [0.42, 0.58, 0.35],
+  rock:         [0.48, 0.54, 0.40],
+  peak:         [0.56, 0.59, 0.46]
 };
 
 function lerp(a, b, t) {
@@ -36,9 +36,9 @@ function colorForElevation(elev) {
   if (elev < -10) return PALETTE.oceanDeep;
   if (elev < -2) return lerp(PALETTE.oceanDeep, PALETTE.oceanMid, (elev + 10) / 8);
   if (elev < 0) return lerp(PALETTE.oceanMid, PALETTE.oceanShallow, (elev + 2) / 2);
-  if (elev < 1) return lerp(PALETTE.oceanShallow, PALETTE.turquoise, elev);
-  if (elev < 4) return lerp(PALETTE.turquoise, PALETTE.sand, (elev - 1) / 3);
-  if (elev < 10) return lerp(PALETTE.sand, PALETTE.coastGreen, (elev - 4) / 6);
+  if (elev < 1) return PALETTE.sand;
+  if (elev < 4) return lerp(PALETTE.sand, PALETTE.coastGreen, (elev - 1) / 3);
+  if (elev < 10) return lerp(PALETTE.coastGreen, PALETTE.grassLow, (elev - 4) / 6);
   if (elev < 30) return lerp(PALETTE.coastGreen, PALETTE.grassLow, (elev - 10) / 20);
   if (elev < 80) return lerp(PALETTE.grassLow, PALETTE.grassMid, (elev - 30) / 50);
   if (elev < 150) return lerp(PALETTE.grassMid, PALETTE.forestDeep, (elev - 80) / 70);
@@ -106,7 +106,7 @@ function generatePaintedTexture(elevationData) {
   return canvas;
 }
 
-export function createTerrain(elevationData = null) {
+export function createTerrain(elevationData = null, { pixelated = false } = {}) {
   if (elevationData) {
     setElevationData(elevationData);
   }
@@ -177,14 +177,14 @@ export function createTerrain(elevationData = null) {
     const canvas = generatePaintedTexture(elevationData);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.minFilter = THREE.LinearMipmapLinearFilter;
-    texture.magFilter = THREE.LinearFilter;
-    texture.anisotropy = 8;
+    texture.minFilter = pixelated ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter;
+    texture.magFilter = pixelated ? THREE.NearestFilter : THREE.LinearFilter;
+    texture.anisotropy = pixelated ? 1 : 8;
     texture.needsUpdate = true;
 
     topMaterial = new THREE.MeshLambertMaterial({
       map: texture,
-      flatShading: false,
+      flatShading: pixelated,
       side: THREE.DoubleSide
     });
   } else {
