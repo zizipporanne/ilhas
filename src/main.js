@@ -12,6 +12,8 @@ import { loadBuildings } from './utils/buildings.js';
 import { initProjection, projectToWorld } from './utils/hydrography.js';
 import { createSky } from './utils/sky.js';
 import { createWorld, populateWorld, simulateTick, triggerDisaster, TRAITS } from './simulation/world.js';
+import { loadSectorCatalog, SectorManager } from './utils/sectors.js';
+import { gameRegistry, registerBuiltinGameAssets } from './registry/gameRegistry.js';
 
 const canvas = document.querySelector('#island');
 const loading = document.querySelector('#loading');
@@ -29,6 +31,9 @@ let controls;
 let terrainMesh;
 let water;
 let pixelPass;
+let sectorManager;
+let sectorUpdateInFlight = false;
+let lastSectorUpdate = 0;
 let terrainDepth = 10;
 let lastTick = 0;
 let lastFrame = 0;
@@ -57,6 +62,8 @@ const geneLabels = {
   longevity: 'Longevidade',
   climate: 'Resistência climática'
 };
+
+registerBuiltinGameAssets(gameRegistry);
 
 function seaSurfaceHeight() {
   return world.seaLevel * elevationScale * heightExaggeration;
@@ -221,8 +228,8 @@ function vegetationType(properties) {
   return null;
 }
 
-async function loadVegetationZones() {
-  const response = await fetch('/assets/data/vegetacao.geojson');
+async function loadVegetationZones(url = '/assets/data/vegetacao.geojson') {
+  const response = await fetch(url);
   if (!response.ok) throw new Error(`Não foi possível carregar as áreas de vegetação (${response.status}).`);
   const geojson = await response.json();
   const zones = [];
@@ -346,26 +353,18 @@ function addWindAnimation(material) {
   material.customProgramCacheKey = () => 'wind-instanced-foliage-v1';
 }
 
-async function makeVegetation() {
-  const species = [
-    { file: 'CommonTree_1', count: 368, heightMeters: 5, zones: ['forest', 'park'] },
-    { file: 'CommonTree_3', count: 288, heightMeters: 5, zones: ['forest', 'park'] },
-    { file: 'Pine_1', count: 220, heightMeters: 5.5, zones: ['forest'] },
-    { file: 'TwistedTree_1', count: 100, heightMeters: 5.5, zones: ['forest'] },
-    { file: 'Bush_Common', count: 230, heightMeters: 1.4, zones: ['forest', 'scrub', 'park'] },
-    { file: 'Bush_Common_Flowers', count: 128, heightMeters: 1.2, zones: ['scrub', 'park', 'open'] },
-    { file: 'Fern_1', count: 172, heightMeters: 0.9, zones: ['forest', 'scrub'] },
-    { file: 'Grass_Common_Short', count: 350, heightMeters: 0.65, zones: ['open', 'park'] },
-    { file: 'Plant_1', count: 150, heightMeters: 1, zones: ['open', 'farmland'] }
-  ];
+async function makeVegetation({ target = scene, vegetationUrl = '/assets/data/vegetacao.geojson', seedOffset = 0 } = {}) {
+  const species = Array.from(gameRegistry.vegetation.values()).map(({ file, count, heightMeters, zones }) => ({
+    file, count, heightMeters, zones
+  }));
   const loader = new GLTFLoader();
-  let seed = 19371;
+  let seed = 19371 + seedOffset;
   const random = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
   const dummy = new THREE.Object3D();
-  const zones = await loadVegetationZones();
+  const zones = await loadVegetationZones(vegetationUrl);
 
   for (const kind of species) {
     const gltf = await loader.loadAsync(`/assets/models/${kind.file}.gltf`);
@@ -431,7 +430,7 @@ async function makeVegetation() {
       instances.instanceMatrix.needsUpdate = true;
       instances.castShadow = true;
       instances.receiveShadow = true;
-      scene.add(instances);
+      target.add(instances);
     }
   }
   console.info(`🌿 Vegetação posicionada nos polígonos do GeoJSON: ${landSpots.length} instâncias.`);
@@ -632,6 +631,7 @@ function damageTerrain(type, point) {
   }
   position.needsUpdate = true;
   terrainMesh.geometry.computeVertexNormals();
+  gameRegistry.emit('terrain:modified', { type, point: { x: point.x, y: point.y }, terrainMesh });
 }
 
 function setupPostprocessing() {
@@ -639,8 +639,7 @@ function setupPostprocessing() {
   composer.addPass(new RenderPass(scene, camera));
   pixelPass = new ShaderPass(PixelShader);
   pixelPass.uniforms.pixelSize.value = 5;
-  pixelPass.uniforms.colorDepth.value = 12;
-  pixelPass.uniforms.brightness.value = 1.22;
+  pixelPass.uniforms.brightness.value = 1;
   pixelPass.uniforms.contrast.value = 1.03;
   pixelPass.uniforms.outlineStrength.value = 0.065;
   composer.addPass(pixelPass);
@@ -670,6 +669,54 @@ function resize() {
   camera.updateProjectionMatrix();
   if (composer) composer.setSize(width, height);
   if (pixelPass) pixelPass.uniforms.resolution.value.set(width, height);
+}
+
+function hashSectorSeed(sectorId) {
+  let hash = 2166136261;
+  for (const char of sectorId) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+async function buildSectorGroup(sector) {
+  const group = new THREE.Group();
+  const seedOffset = hashSectorSeed(sector.id) % 100000;
+
+  try {
+    await makeVegetation({
+      target: group,
+      vegetationUrl: sector.data.vegetation,
+      seedOffset
+    });
+  } catch (error) {
+    console.warn(`Sem vegetação carregável no setor ${sector.id}:`, error.message);
+  }
+
+  try {
+    const buildings = await loadBuildings(sector.data.buildings, {
+      color: 0xc5ead5,
+      yOffset: 0.00005,
+      verticalScale: heightExaggeration,
+      sampleSurfaceHeight: (x, z) => heightAt({ x, z })
+    });
+    buildings.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = false;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        material.flatShading = true;
+        material.needsUpdate = true;
+      }
+    });
+    group.add(buildings);
+  } catch (error) {
+    console.warn(`Sem edificações carregáveis no setor ${sector.id}:`, error.message);
+  }
+
+  return group;
 }
 
 async function setupScene() {
@@ -748,31 +795,30 @@ async function setupScene() {
   water.position.y = seaSurfaceHeight() + waterOffset;
   scene.add(water);
 
-  await makeVegetation();
-  const buildings = await loadBuildings('/assets/data/edificacoes.geojson', {
-    color: 0xc5ead5,
-    yOffset: 0.00005,
-    verticalScale: heightExaggeration,
-    sampleSurfaceHeight: (x, z) => heightAt({ x, z })
+  const catalog = await loadSectorCatalog();
+  sectorManager = new SectorManager({
+    scene,
+    catalog,
+    buildSector: buildSectorGroup,
+    loadRadius: catalog.loadRadius,
+    unloadRadius: catalog.unloadRadius,
+    registry: gameRegistry
   });
-  buildings.traverse((object) => {
-    if (!object.isMesh) return;
-    object.castShadow = true;
-    object.receiveShadow = false;
-    const materials = Array.isArray(object.material) ? object.material : [object.material];
-    for (const material of materials) {
-      material.flatShading = true;
-      material.needsUpdate = true;
-    }
-  });
-  scene.add(buildings);
+
+  const initialSector = sectorManager.chooseInitialSector();
+  if (initialSector) {
+    controls.target.set(initialSector.x, seaSurfaceHeight() + 0.06, initialSector.z);
+    camera.position.set(initialSector.x, 15, initialSector.z + 15);
+  }
+  await sectorManager.load(initialSector);
+
   makeVillageBuildings();
   for (const person of world.people) createCreature(person);
   setupPostprocessing();
   renderer.shadowMap.needsUpdate = true;
   resize();
   loading.hidden = true;
-  environmentStatus.textContent = `RELEVO 3D · ${landSpots.length} PLANTAS · ${buildings.userData.buildingCount.toLocaleString('pt-BR')} EDIFÍCIOS`;
+  environmentStatus.textContent = `SETOR ${initialSector?.name?.replace('Setor ', '').toUpperCase() ?? '-'} · RELEVO 3D · ${sectorManager.loaded.size} SETOR CARREGADO`;
 }
 
 function updateCreaturePositions() {
@@ -983,12 +1029,20 @@ function animate(timestamp) {
   }
   if (timestamp - lastFrame > 30) {
     controls.update();
-    const viewportHeight = renderer.domElement.height;
+    if (timestamp - lastSectorUpdate > 1000 && !sectorUpdateInFlight && sectorManager) {
+      sectorUpdateInFlight = true;
+      lastSectorUpdate = timestamp;
+      sectorManager.update(camera.position).catch((error) => {
+        console.warn('Falha ao atualizar setores:', error);
+      }).finally(() => {
+        sectorUpdateInFlight = false;
+      });
+    }
     for (const group of peopleMeshes.values()) {
       const distance = Math.max(camera.position.distanceTo(group.position), 0.5);
       const viewHeight = 2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const desiredPixels = Math.max(pixelPass.uniforms.pixelSize.value * 2, 12);
-      const desiredHeight = desiredPixels * viewHeight / viewportHeight;
+      const desiredHeight = desiredPixels * viewHeight / renderer.domElement.height;
       const markerScale = desiredHeight / 0.0015;
       group.userData.creatureSprite.scale.set(desiredHeight * 8 / 12, desiredHeight, 1);
       group.userData.shadow.scale.setScalar(markerScale);

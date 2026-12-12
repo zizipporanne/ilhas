@@ -1,0 +1,105 @@
+{
+  "loadRadius": 8,
+  "unloadRadius": 13,
+  "sectors": [
+    {
+      "id": "noroeste",
+      "name": "Setor Nordeste",
+      "x": 3.3333,
+      "z": -8.0548,
+      "data": {
+        "buildings": "/assets/data/sectors/noroeste-edificacoes.geojson",
+        "vegetation": "/assets/data/sectors/noroeste-vegetacao.geojson",
+        "hydrography": "/assets/data/sectors/noroeste-hidrografia.geojson"
+      }
+    },
+    {
+      "id": "norte",
+      "name": "Setor Norte",
+      "x": 0,
+      "z": -8.0548,
+      "data": {
+        "buildings": "/assets/data/sectors/norte-edificacoes.geojson",
+        "vegetation": "/assets/data/sectors/norte-vegetacao.geojson",
+        "hydrography": "/assets/data/sectors/norte-hidrografia.geojson"
+      }
+    },
+    {
+      "id": "nordeste",
+      "name": "Setor Nordeste",
+      "x": -3.3333,
+      "z": -8.0548,
+      "data": {
+        "buildings": "/assets/data/sectors/nordeste-edificacoes.geojson",
+        "vegetation": "/assets/data/sectors/nordeste-vegetacao.geojson",
+        "hydrography": "/assets/data/sectors/nordeste-hidrografia.geojson"
+      }
+    },
+    {
+      "id": "oeste",
+      "name": "Setor Oeste",
+      "x": 3.3333,
+      "z": 0,
+      "data": {
+        "buildings": "/assets/data/sectors/oeste-edificacoes.geojson",
+        "vegetation": "/assets/data/sectors/oeste-vegetacao.geojson",
+        "hydrography": "/assets/data/sectors/oeste-hidrografia.geojson"
+      }
+    },
+    {
+      "id": "centro",
+      "name": "Setor Centro",
+      "x": 0,
+      "z": 0,
+      "data": {
+        "buildings": "/assets/data/sectors/centro-edificacoes.geojson",
+        "vegetation": "/assets/data/sectors/centro-vegetacao.geojson",
+        "hydrography": "/assets/data/sectors/centro-hidrografia.geojson"
+      }
+    },
+    {
+      "id": "leste",
+      "name": "Setor Leste",
+      "x": -3.3333,
+      "z": 0,
+      "data": {
+        "buildings": "/assets/data/sectors/leste-edificacoes.geojson",
+        "vegetation": "/assets/data/sectors/leste-vegetacao.geojson",
+        "hydrography": "/assets/data/sectors/leste-hidrografia.geojson"
+      }
+    },
+    {
+      "id": "sudoeste",
+      "name": "Setor Sudoeste",
+      "x": 3.3333,
+      "z": 8.0548,
+      "data": {
+        "buildings": "/assets/data/sectors/sudoeste-edificacoes.geojson",
+        "vegetation": "/assets/data/sectors/sudoeste-vegetacao.geojson",
+        "hydrography": "/assets/data/sectors/sudoeste-hidrografia.geojson"
+      }
+    },
+    {
+      "id": "sul",
+      "name": "Setor Sul",
+      "x": 0,
+      "z": 8.0548,
+      "data": {
+        "buildings": "/assets/data/sectors/sul-edificacoes.geojson",
+        "vegetation": "/assets/data/sectors/sul-vegetacao.geojson",
+        "hydrography": "/assets/data/sectors/sul-hidrografia.geojson"
+      }
+    },
+    {
+      "id": "sudeste",
+      "name": "Setor Sudeste",
+      "x": -3.3333,
+      "z": 8.0548,
+      "data": {
+        "buildings": "/assets/data/sectors/sudeste-edificacoes.geojson",
+        "vegetation": "/assets/data/sectors/sudeste-vegetacao.geojson",
+        "hydrography": "/assets/data/sectors/sudeste-hidrografia.geojson"
+      }
+    }
+  ]
+}

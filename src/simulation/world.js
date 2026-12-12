@@ -1,3 +1,7 @@
+import { gameRegistry, registerBuiltinGameAssets } from '../registry/gameRegistry.js';
+
+registerBuiltinGameAssets(gameRegistry);
+
 export const TRAITS = [
   { id: 'brave', label: 'Corajoso' },
   { id: 'peaceful', label: 'Pacífico' },
@@ -200,14 +204,7 @@ export function simulateTick(world) {
 }
 
 export function triggerDisaster(world, type, point) {
-  const namesByType = {
-    meteor: 'Meteoro',
-    earthquake: 'Terremoto',
-    eruption: 'Erupção vulcânica',
-    sea: 'Subida do mar',
-    lightning: 'Tempestade elétrica'
-  };
-  const label = namesByType[type];
+  const label = gameRegistry.disasters.get(type)?.label;
   if (!label) return null;
   const impact = { type, x: point.x, y: point.y, strength: 1 };
   if (type === 'sea') world.seaLevel = Math.min(30, world.seaLevel + 0.5);
@@ -241,5 +238,6 @@ export function triggerDisaster(world, type, point) {
   } else {
     addEvent(world, 'danger', 'Raios e trovões assustaram as comunidades da ilha.');
   }
+  gameRegistry.emit('disaster:triggered', { type, label, point: { x: point.x, y: point.y }, world });
   return label;
 }

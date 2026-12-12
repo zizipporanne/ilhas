@@ -106,6 +106,77 @@ function generatePaintedTexture(elevationData) {
   return canvas;
 }
 
+function generateTileTexture(elevationData) {
+  const { width, height, data } = elevationData;
+  const canvas = typeof OffscreenCanvas !== 'undefined'
+    ? new OffscreenCanvas(width, height)
+    : document.createElement('canvas');
+
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+
+  const context = canvas.getContext('2d');
+  const image = context.createImageData(width, height);
+  const colors = {
+    deepWater: [36, 91, 120],
+    shallowWater: [168, 226, 248],
+    shore: [247, 243, 198],
+    grass: [82, 163, 87],
+    forest: [36, 84, 59]
+  };
+  const tileSize = 8;
+
+  for (let row = 0; row < height; row++) {
+    for (let column = 0; column < width; column++) {
+      const elevation = data[row * width + column];
+      let base;
+      let accent;
+      let patterned = false;
+
+      if (!Number.isFinite(elevation) || elevation < -9999 || elevation < 0) {
+        const shallow = elevation >= -2;
+        base = shallow ? colors.shallowWater : colors.deepWater;
+        accent = shallow ? colors.deepWater : colors.shallowWater;
+        const tileX = column % tileSize;
+        const tileY = row % tileSize;
+        patterned = shallow
+          ? (tileY === 2 && (tileX === 1 || tileX === 2))
+            || (tileY === 6 && tileX === 5)
+          : (tileX + tileY * 3) % 17 === 0;
+      } else if (elevation < 1) {
+        base = colors.shore;
+        accent = colors.grass;
+        patterned = column % tileSize === 2 && row % tileSize === 3;
+      } else if (elevation < 80) {
+        base = colors.grass;
+        accent = colors.forest;
+        patterned = (column % tileSize === 1 && row % tileSize === 2)
+          || (column % tileSize === 2 && row % tileSize === 2);
+      } else if (elevation < 230) {
+        base = colors.forest;
+        accent = colors.grass;
+        patterned = (column % tileSize === 3 && row % tileSize === 2)
+          || (column % tileSize === 4 && row % tileSize === 3)
+          || (column % tileSize === 2 && row % tileSize === 4);
+      } else {
+        base = colors.forest;
+        accent = colors.shore;
+        patterned = column % tileSize === 5 && row % tileSize === 2;
+      }
+
+      const color = patterned ? accent : base;
+      const pixel = (row * width + column) * 4;
+      image.data[pixel] = color[0];
+      image.data[pixel + 1] = color[1];
+      image.data[pixel + 2] = color[2];
+      image.data[pixel + 3] = 255;
+    }
+  }
+
+  context.putImageData(image, 0, 0);
+  return canvas;
+}
+
 export function createTerrain(elevationData = null, { pixelated = false } = {}) {
   if (elevationData) {
     setElevationData(elevationData);
@@ -174,7 +245,9 @@ export function createTerrain(elevationData = null, { pixelated = false } = {}) 
 
   let topMaterial;
   if (elevationData) {
-    const canvas = generatePaintedTexture(elevationData);
+    const canvas = pixelated
+      ? generateTileTexture(elevationData)
+      : generatePaintedTexture(elevationData);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.minFilter = pixelated ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter;
