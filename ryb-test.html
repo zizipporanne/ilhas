@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#a6a6a6">
+    <title>Sapo vermelho — RYB Lab</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+        color: #25232a;
+        background: #a6a6a6;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; min-height: 100vh; overflow: hidden; }
+      #scene {
+        position: fixed;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        background-color: #a6a6a6;
+        touch-action: none;
+      }
+      .topline {
+        position: fixed;
+        top: 24px;
+        left: 28px;
+        display: grid;
+        gap: 5px;
+        pointer-events: none;
+      }
+      .eyebrow { color: #285d4f; font-size: 10px; font-weight: 700; letter-spacing: .14em; }
+      h1 { margin: 0; color: #211b2c; font-family: Georgia, "Times New Roman", serif; font-size: 28px; font-weight: 400; }
+      .subline { color: #424744; font-size: 12px; }
+      .panel {
+        position: fixed;
+        top: 24px;
+        right: 24px;
+        width: min(300px, calc(100vw - 32px));
+        padding: 18px;
+        border: 1px solid rgba(167, 202, 180, .28);
+        background: rgba(15, 27, 27, .91);
+        box-shadow: 0 16px 50px rgba(0, 0, 0, .24);
+        backdrop-filter: blur(12px);
+      }
+      .panel h2 { margin: 0 0 18px; color: #f0f3e8; font-size: 13px; font-weight: 600; }
+      .control { display: grid; gap: 8px; margin-top: 17px; }
+      .control-heading { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+      label { color: #c2cec5; font-size: 12px; }
+      output { color: #e6bd70; font-variant-numeric: tabular-nums; font-size: 12px; }
+      input[type="range"] { width: 100%; margin: 4px 0; accent-color: #e0b56d; }
+      select {
+        width: 100%;
+        padding: 8px 9px;
+        border: 1px solid #53675c;
+        border-radius: 2px;
+        background: #172321;
+        color: #e8eee8;
+        font: inherit;
+        font-size: 12px;
+      }
+      .swatches { display: flex; gap: 8px; margin-top: 19px; padding-top: 15px; border-top: 1px solid rgba(167, 202, 180, .2); }
+      .swatch { display: flex; align-items: center; gap: 6px; color: #aab9ae; font-size: 10px; }
+      .swatch i { width: 9px; height: 9px; border-radius: 50%; }
+      .status {
+        position: fixed;
+        left: 28px;
+        bottom: 23px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #343a36;
+        font-size: 11px;
+      }
+      .status::before { width: 7px; height: 7px; border-radius: 50%; background: #8bd1a2; content: ""; }
+      .status.error { color: #ffad94; }
+      .status.error::before { background: #ff805e; }
+      @media (max-width: 620px) {
+        .topline { top: 16px; left: 16px; }
+        h1 { font-size: 23px; }
+        .panel { top: auto; right: 12px; bottom: 46px; left: 12px; width: auto; padding: 14px; }
+        .panel h2 { margin-bottom: 10px; }
+        .control { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; margin-top: 11px; }
+        .control-heading { display: contents; }
+        input[type="range"], select { grid-column: 1 / -1; }
+        .swatches { margin-top: 11px; padding-top: 10px; }
+        .status { left: 16px; bottom: 17px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="scene" aria-label="Cena 3D de teste para mistura RYB em malhas instanciadas"></canvas>
+    <header class="topline">
+      <span class="eyebrow">THREE.JS / SHADER STUDY 01</span>
+      <h1>Sapo vermelho</h1>
+      <span class="subline">Sprite 3D de quatro direções · 24×24 pixels</span>
+    </header>
+    <aside class="panel" aria-label="Controles do sapo vermelho">
+      <h2>Luz e material</h2>
+      <div class="control">
+        <div class="control-heading">
+          <label for="mix">Mistura de luz</label>
+          <output id="mix-value" for="mix">0.65</output>
+        </div>
+        <input id="mix" type="range" min="0" max="100" value="65" step="1">
+      </div>
+      <div class="control">
+        <div class="control-heading">
+          <label for="exposure">Exposição de luz</label>
+          <output id="exposure-value" for="exposure">+0.00</output>
+        </div>
+        <input id="exposure" type="range" min="-100" max="100" value="0" step="1">
+      </div>
+      <div class="swatches" aria-label="Cor do sapo">
+        <span class="swatch"><i style="background:#ff0000"></i>Vermelho primário</span>
+      </div>
+    </aside>
+    <div id="status" class="status" role="status">Preparando o sapo</div>
+    <script type="module" src="/src/ryb-test.js"></script>
+  </body>
+</html>
